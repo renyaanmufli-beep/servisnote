@@ -1,55 +1,78 @@
 # ServisNote – Sistem Pencatatan Riwayat Servis Kendaraan
 
-Aplikasi web PHP Native untuk mencatat dan melihat riwayat servis kendaraan. Fitur utama dapat dicoba langsung tanpa login.
+Aplikasi web PHP Native satu berkas (`index.php`) untuk mencatat riwayat servis kendaraan. Tidak ada login, tidak ada database, dan tidak ada Composer. Semua data disimpan di PHP session per pengunjung, sehingga hilang saat sesi berakhir.
 
 ## Masalah yang diangkat
-Pemilik sepeda motor sering lupa kapan terakhir kali melakukan servis atau mengganti oli. Catatan servis yang hanya disimpan dalam nota kertas juga berisiko hilang, sehingga pemilik kesulitan mengetahui riwayat perawatan kendaraannya.
+Pemilik sepeda motor sering lupa kapan terakhir kali melakukan servis atau mengganti oli. Catatan servis yang hanya disimpan di nota kertas berisiko hilang, sehingga pemilik sulit mengetahui riwayat perawatan kendaraannya.
 
-## Siapa yang mengalami masalah ini?
-Masalah ini dapat dialami oleh pengguna sepeda motor pribadi, seperti mahasiswa, pekerja, maupun masyarakat umum yang menggunakan motor untuk aktivitas sehari-hari.
+## Fitur
+1. **Catat riwayat servis dan status jatuh tempo**
+   - Menambah catatan servis (tanggal, jenis, kilometer, biaya, bengkel, catatan).
+   - Panel status jatuh tempo per jenis servis: Terlambat, Segera, Aman, atau Belum ada data.
+   - Menghapus catatan, memperbarui kilometer sekarang, dan mengembalikan ke data contoh.
+2. **Cari dan filter riwayat**
+   - Filter berdasarkan kata kunci (mencari di bengkel dan catatan, tidak peka huruf besar/kecil), jenis servis, tanggal dari, dan tanggal sampai.
+   - Menampilkan keterangan "Menampilkan X dari Y catatan", atau pesan "Tidak ada catatan yang cocok dengan filter." bila kosong.
+   - Tombol "Reset filter" mengembalikan tampilan penuh.
+   - Filter hanya memengaruhi tabel riwayat, tidak memengaruhi panel status jatuh tempo.
+3. **Ringkasan biaya**
+   - Total biaya keseluruhan dari semua catatan.
+   - Tabel total dan jumlah catatan per jenis servis.
+   - Tabel total biaya per bulan (maksimal 6 bulan terakhir yang punya catatan).
+   - Angka diformat rupiah dengan titik pemisah ribuan.
 
-## Tujuan aplikasi
-ServisNote membantu pengguna mencatat tanggal servis, jenis perawatan, kilometer kendaraan, dan keterangan servis dalam satu tempat. Dengan begitu, pengguna dapat melihat kembali riwayat perawatan kendaraannya dengan lebih mudah.
+## Aturan jatuh tempo
+Status dihitung dari catatan terbaru tiap jenis servis. Yang lebih dulu tercapai dipakai: waktu atau kilometer.
 
-## Fitur utama
-Fitur utama aplikasi adalah pencatatan dan penampilan riwayat servis kendaraan. Pengguna dapat mengisi data servis melalui formulir, kemudian melihat catatan yang tersimpan dalam daftar riwayat. Fitur dapat digunakan tanpa membuat akun atau login.
+| Jenis servis | Interval kilometer | Interval waktu |
+|---|---|---|
+| Ganti oli mesin | 2.500 km | 3 bulan |
+| Servis berkala | 6.000 km | 6 bulan |
+| Filter udara | 8.000 km | 12 bulan |
+| Kampas rem | 10.000 km | 12 bulan |
+| Aki | tanpa batas kilometer | 24 bulan |
+| Ban | 20.000 km | 36 bulan |
 
-- Menambahkan catatan servis kendaraan.
-- Menampilkan riwayat servis dari yang terbaru.
-- Menampilkan jumlah catatan dan tanggal servis terakhir.
-- Menghapus catatan yang tidak diperlukan.
-- Data contoh tersedia di `database.sql`.
+Aturan status:
+- **Terlambat**: sisa hari < 0 atau sisa km <= 0.
+- **Segera**: belum terlambat, tetapi sisa hari <= 14 atau sisa km <= 500.
+- **Aman**: selain itu.
+- **Belum ada data**: jenis servis belum pernah dicatat.
+
+## Aturan batas biaya
+Biaya per catatan servis maksimal **Rp 50.000.000** (konstanta `BIAYA_MAKS = 50000000` di bagian atas `index.php`).
+
+- Biaya dihitung dari angka bulat setelah biaya dibersihkan menjadi digit saja. Isian kosong dianggap 0.
+- Rp 50.000.000 diterima.
+- Rp 50.000.001 atau lebih ditolak di server dengan pesan: "Biaya maksimal Rp 50.000.000 per catatan servis."
+- Angka yang sangat panjang juga ditolak dengan pesan yang sama, tanpa overflow.
+
+Kasus uji batas biaya ada di [`pengujian/bva-biaya.md`](pengujian/bva-biaya.md).
 
 ## Teknologi
-- PHP 8.0+
-- MySQL / MariaDB
-- HTML dan CSS
-- PDO untuk koneksi database
+- PHP 8.0+ (tanpa framework, tanpa Composer, tanpa ekstensi tambahan seperti mbstring)
+- HTML dan CSS dalam berkas yang sama
+- PHP session untuk penyimpanan data
 
-## Cara menjalankan dengan XAMPP
-1. Salin folder `servisnote` ke dalam folder `htdocs`.
-2. Jalankan Apache dan MySQL melalui XAMPP.
-3. Buka `http://localhost/phpmyadmin`.
-4. Import file `database.sql`.
-5. Jika username atau password MySQL berbeda, ubah pengaturan di `config.php`.
-6. Buka `http://localhost/servisnote`.
+## Cara menjalankan
+1. Pastikan PHP 8.0 atau lebih baru terpasang dan tersedia di PATH.
+2. Di folder proyek, jalankan:
 
-## Cara menjalankan dengan Laragon
-1. Salin folder `servisnote` ke `C:\\laragon\\www`.
-2. Jalankan Laragon dan aktifkan Apache serta MySQL.
-3. Import `database.sql` melalui phpMyAdmin atau HeidiSQL.
-4. Sesuaikan `config.php` bila konfigurasi database berbeda.
-5. Buka `http://servisnote.test` atau `http://localhost/servisnote`.
+   ```bash
+   php -S localhost:8000
+   ```
+
+3. Buka `http://localhost:8000` di peramban.
+4. Data contoh (Honda Beat 2020, odometer 27.300 km, 7 catatan servis) otomatis dimuat pada session baru.
 
 ## Struktur file
-- `index.php` — halaman utama, formulir tambah catatan, dan daftar riwayat.
-- `config.php` — konfigurasi koneksi MySQL menggunakan PDO.
-- `style.css` — tampilan responsif.
-- `database.sql` — struktur tabel dan data contoh.
+- `index.php` — seluruh aplikasi: logika, session, formulir, filter, ringkasan biaya, dan tampilan.
+- `README.md` — dokumentasi ini.
+- `pengujian/bva-biaya.md` — tabel kasus uji Analisis Nilai Batas (BVA) untuk aturan biaya maksimal.
 
 ## Catatan
-- Aplikasi tidak menggunakan login agar dosen dapat langsung mencoba fitur utama.
-- Data contoh hanya untuk demonstrasi dan dapat dihapus.
+- Aplikasi tidak menggunakan login agar fitur utama bisa langsung dicoba.
+- Data contoh hanya untuk demonstrasi dan dapat dikembalikan kapan saja lewat tombol "Kembalikan ke data contoh".
 - Aplikasi ini merupakan prototipe pencatatan riwayat servis, bukan alat diagnosis kondisi kendaraan.
 
 ## Repositori
